@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PGSQL Data Chatbot (Gemini LLM)</title>
+    <style>
+        /* Simple CSS for a chat layout */
+        body { font-family: sans-serif; max-width: 600px; margin: 40px auto; }
+        #chatbox { border: 1px solid #ccc; padding: 10px; height: 400px; overflow-y: scroll; margin-bottom: 10px; background: #f9f9f9; }
+        .message { margin-bottom: 10px; padding: 8px; border-radius: 5px; }
+        .user { background-color: #e6f7ff; text-align: right; }
+        .bot { background-color: #fff0e6; text-align: left; }
+        input[type="text"] { width: 80%; padding: 10px; border: 1px solid #ccc; }
+        button { width: 18%; padding: 10px; background-color: #007bff; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #0056b3; }
+    </style>
+</head>
+<body>
+
+    <h1>Data Analysis Chatbot</h1>
+    <p>Ask a question about your PostgreSQL data.</p>
+    
+    <div id="chatbox">
+        <div class="message bot">Hello! I'm ready to query your database. Ask me a question about the data, e.g., "What is the average price of products?"</div>
+    </div>
+
+    <input type="text" id="userInput" placeholder="Type your question..." onkeypress="if(event.keyCode === 13) sendMessage()">
+    <button onclick="sendMessage()">Send</button>
+
+    <script>
+        function displayMessage(sender, text) {
+            const chatbox = document.getElementById('chatbox');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message ' + sender;
+            // Use innerHTML to allow for basic formatting if Gemini returns it
+            messageDiv.innerHTML = text; 
+            chatbox.appendChild(messageDiv);
+            chatbox.scrollTop = chatbox.scrollHeight; // Auto-scroll to bottom
+        }
+
+        async function sendMessage() {
+            const userInputField = document.getElementById('userInput');
+            const question = userInputField.value.trim();
+
+            if (!question) return;
+
+            // Display user message
+            displayMessage('user', question);
+            userInputField.value = ''; // Clear input
+
+            // Display a 'typing' placeholder while waiting
+            const waitingMessage = document.createElement('div');
+            waitingMessage.className = 'message bot waiting';
+            waitingMessage.innerHTML = 'Thinking... (Generating SQL, running query, analyzing result)';
+            document.getElementById('chatbox').appendChild(waitingMessage);
+            document.getElementById('chatbox').scrollTop = document.getElementById('chatbox').scrollHeight;
+
+            try {
+                // Send question to Flask backend
+                const response = await fetch('http://localhost:5000/chat', { // NOTE: Change port if your Flask app runs on a different one
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: question })
+                });
+
+                const data = await response.json();
+                
+                // Remove the 'thinking' message
+                document.querySelector('.waiting').remove();
+
+                // Display bot's final answer
+                displayMessage('bot', data.answer);
+
+            } catch (error) {
+                // Remove the 'thinking' message if it's still there
+                 if(document.querySelector('.waiting')) {
+                     document.querySelector('.waiting').remove();
+                 }
+                displayMessage('bot', 'Sorry, an error occurred while connecting to the server or LLM: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>

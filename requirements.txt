@@ -1,0 +1,5 @@
+flask
+flask-cors
+google-genai
+psycopg2-binary
+gunicorn  # <-- You need this for deployment
